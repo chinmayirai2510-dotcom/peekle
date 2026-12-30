@@ -1,0 +1,89 @@
+.hero { position: relative; height: 500vh; }
+.hero-stage, .hero-static {
+  background: radial-gradient(60% 45% at 50% 55%, rgb(139 92 246 / .22), transparent 70%), #faf6ef;
+  color: #2a1027;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+.hero-stage {
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
+  display: grid; grid-template-rows: 26% minmax(0, 1fr) 116px;
+}
+.hero-copy { display: grid; place-items: end center; padding: 64px 20px 0; }
+.hero-copy > * { grid-area: 1 / 1; }
+.hero-line {
+  margin: 0; max-width: 16ch; text-align: center; text-wrap: balance;
+  font: 800 clamp(1.75rem, 5vw, 3.25rem)/1.05 "Bricolage Grotesque", sans-serif;
+}
+.hero-canvas { min-height: 0; }
+.hero-foot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.hero-skip, .hero-cta { border: 0; cursor: pointer; border-radius: 99px; font: 700 1rem "Plus Jakarta Sans", sans-serif; }
+.hero-skip { position: absolute; top: 16px; right: 16px; z-index: 1; padding: 10px 16px; background: #fff; color: #2a1027; box-shadow: 0 4px 16px rgb(61 18 56 / .14); }
+.hero-cta { padding: 15px 28px; background: #4c1843; color: #fff; box-shadow: 0 10px 28px rgb(76 24 67 / .3); }
+.hero-skip:focus-visible, .hero-cta:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 3px; }
+.hero-dots { display: flex; gap: 14px; }
+.hero-dots span { width: 7px; height: 7px; border-radius: 50%; background: #6c3fd1; }
+.hero-static { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 20px; text-align: center; }
+.hero-alert { background: #b3261e; color: #fff; padding: 14px 20px; border-radius: 14px; font-weight: 700; }
+.hero-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.hero-copy, .hero-canvas, .hero-foot { position: relative; }
+.hero-aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hero-aurora::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(rgb(76 24 67 / .16) 1.2px, transparent 1.6px) 0 0 / 26px 26px;
+  mask-image: radial-gradient(circle at 50% 55%, #000, transparent 75%);
+}
+.hero-aurora i, .hero-aurora b { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; }
+.hero-aurora i { animation: hero-drift 11s ease-in-out infinite alternate; }
+.hero-aurora i:nth-child(1) { left: -35vmax; top: -30vmax; background: radial-gradient(rgb(255 166 107 / .55), transparent 65%); }
+.hero-aurora i:nth-child(2) { right: -40vmax; top: -10vmax; background: radial-gradient(rgb(139 92 246 / .5), transparent 65%); animation-delay: -5s; }
+.hero-aurora i:nth-child(3) { left: -10vmax; bottom: -55vmax; background: radial-gradient(rgb(236 94 164 / .4), transparent 65%); animation-delay: -8s; }
+.hero-aurora b { left: calc(50% - 45vmax); top: calc(55% - 45vmax); background: radial-gradient(rgb(217 54 43 / .3), transparent 60%); }
+@keyframes hero-drift { to { transform: translate(14vmax, 9vmax) scale(1.2); } }
+
+.hero { height: 560vh; }
+.hero-track { position: absolute; inset: 0 0 100vh; pointer-events: none; }
+.hero-sheet { position: relative; z-index: 2; margin-top: -100vh; overflow-x: clip; background: #faf6ef; border-radius: 28px 28px 0 0; box-shadow: 0 -18px 50px rgb(61 18 56 / .2); }
+.hero-stage { display: block; }
+.hero-copy { position: absolute; z-index: 1; inset: 66px 20px auto; }
+.hero-canvas { position: absolute; inset: 28% 0 84px; }
+.hero-foot { position: absolute; inset: auto 0 12px; }
+.hero-subline { margin: 10px 0 0; text-align: center; font-size: 1.05rem; line-height: 1.45; }
+.hero-scan { position: absolute; bottom: 96px; left: 50%; translate: -50%; padding: 8px 16px; border-radius: 99px; background: #2a1027; color: #fff; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-aurora::before { content: ""; position: absolute; inset: 0; z-index: 1; opacity: .09; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (min-width: 900px) {
+  .hero-copy { inset: 0 auto 0 6vw; width: 36vw; padding: 0; place-items: center start; }
+  .hero-line { text-align: left; font-size: clamp(3rem, 5vw, 5rem); }
+  .hero-subline { text-align: left; font-size: 1.3rem; }
+  .hero-canvas { inset: 0 0 0 44%; }
+  .hero-foot { left: 44%; }
+  .hero-scan { left: 72%; }
+}
+
+/* Fade the canvas edges so nothing ends in a hard line. */
+.hero-canvas {
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 90%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+
+/* Store story, which fades into the 3D hero behind it (~6 screen heights total to checker sheet). */
+.story { position: relative; z-index: 3; height: 280vh; pointer-events: none; }
+.story-stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: radial-gradient(70% 60% at 60% 50%, #eadfff, #faf6ef 75%); color: #2a1027; font-family: "Plus Jakarta Sans", sans-serif; }
+.story-stage .hero-skip { pointer-events: auto; }
+.story + .hero { margin-top: -140vh; height: 560vh; }
+.story + .hero .hero-track { inset: 0 0 100vh; }
+.story-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.story-stage .story-copy { inset: 70px 16px auto; }
+.story-copy > * { padding: 14px 22px; border-radius: 20px; background: rgb(250 246 239 / .93); box-shadow: 0 10px 30px rgb(42 16 39 / .2); }
+@media (min-width: 900px) {
+  .story-stage .story-copy { inset: 8vh auto auto 4vw; width: 30vw; }
+  .story-copy .hero-line { font-size: 2.6rem; }
+}
+
+/* Peekle camera view, shown over the store. */
+.peekle-ui { position: absolute; inset: 0; pointer-events: none; }
+.peekle-brand { position: absolute; bottom: 7vh; left: 50%; translate: -50%; display: flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 99px; background: #fff; color: #5b1f52; font: 800 1.6rem "Bricolage Grotesque", sans-serif; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.peekle-frame { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(64vw, 46vh); height: min(58vh, 120vw); border: 3px solid rgb(255 255 255 / .9); border-radius: 26px; box-shadow: 0 0 0 100vmax rgb(30 8 28 / .42); }
+.peekle-frame i { position: absolute; left: 6%; right: 6%; height: 4px; border-radius: 4px; background: #a56bff; box-shadow: 0 0 22px 7px rgb(139 61 255 / .7); }
+.peekle-found { position: absolute; bottom: 17vh; left: 50%; translate: -50%; white-space: nowrap; padding: 9px 18px; border-radius: 99px; background: #23794a; color: #fff; font-weight: 700; }
+.peekle-wash { position: absolute; inset: 0; background: #faf6ef; pointer-events: none; }

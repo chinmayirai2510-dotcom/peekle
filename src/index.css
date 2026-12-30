@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+:root {
+  --lc-bg: #faf6ef;
+  --lc-card: #ffffff;
+  --lc-text: #1c1633;
+  --lc-text-muted: #564f6d;
+  --lc-primary: #5b3fd6;
+  --lc-primary-hover: #4a30bc;
+  --lc-highlight: #e9e3ff;
+  --lc-highlight-ink: #35208d;
+  --lc-info: #2f7fd1;
+  --lc-info-ink: #1b5a9c;
+  --lc-info-soft: #eaf3fc;
+  --lc-line: #ebe4d8;
+  --lc-shadow-card: 0 12px 32px -18px rgba(28, 22, 51, 0.14), 0 2px 6px -2px rgba(28, 22, 51, 0.06);
+  --lc-shadow-soft: 0 6px 20px -12px rgba(28, 22, 51, 0.12);
+}
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-lc-bg: var(--lc-bg);
+  --color-lc-card: var(--lc-card);
+  --color-lc-text: var(--lc-text);
+  --color-lc-muted: var(--lc-text-muted);
+  --color-lc-primary: var(--lc-primary);
+  --color-lc-primary-hover: var(--lc-primary-hover);
+  --color-lc-highlight: var(--lc-highlight);
+  --color-lc-highlight-ink: var(--lc-highlight-ink);
+  --color-lc-info: var(--lc-info);
+  --color-lc-info-ink: var(--lc-info-ink);
+  --color-lc-info-soft: var(--lc-info-soft);
+  --color-lc-line: var(--lc-line);
+}
+
+@layer base {
+  html {
+    background-color: var(--lc-bg);
+    color: var(--lc-text);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--lc-bg);
+    color: var(--lc-text);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+.lc-card {
+  background-color: var(--lc-card);
+  border-radius: 20px;
+  box-shadow: var(--lc-shadow-card);
+}
+
+.lc-card-subtle {
+  background-color: var(--lc-card);
+  border-radius: 20px;
+  box-shadow: var(--lc-shadow-soft);
+}
+
+/* Lightweight Blur Fade (Magic UI inspired) — 240ms, never applied to Verdict card */
+@keyframes lc-blur-fade {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.lc-blur-fade {
+  animation: lc-blur-fade 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scanner vertical laser line — compositor transform only */
+@keyframes lc-scan-line {
+  0% {
+    transform: translateY(-48px);
+    opacity: 0.4;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(48px);
+    opacity: 0.4;
+  }
+}
+
+.lc-scan-line {
+  animation: lc-scan-line 2.1s ease-in-out infinite alternate;
+}
+
+/* Subtle warm skeleton pulse (uses opacity only) */
+@keyframes lc-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.lc-skeleton {
+  background-color: #f0e9de;
+  animation: lc-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-blur-fade,
+  .lc-scan-line,
+  .lc-skeleton {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* html5-qrcode video sizing so the scanner fits cleanly inside rounded frames */
+#labelcheck-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 16px;
+}
+
+#labelcheck-qr-reader__scan_region {
+  min-height: 260px;
+}
+
+#labelcheck-qr-reader__dashboard {
+  display: none !important;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Peekle",
+  "description": "Mobile-first packaged food allergen checker powered by Open Food Facts.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
