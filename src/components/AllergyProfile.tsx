@@ -4,6 +4,8 @@ import {
   CircleDot,
   Egg,
   Fish,
+  FlaskConical,
+  Leaf,
   Milk,
   Nut,
   Shell,
@@ -30,6 +32,8 @@ const ALLERGEN_ICONS: Record<AllergenId, typeof Milk> = {
   fish: Fish,
   shellfish: Shell,
   sesame: CircleDot,
+  mustard: Leaf,
+  sulphites: FlaskConical,
 };
 
 export function AllergyProfile({ selected, onToggle, onSelectAll, onClear }: AllergyProfileProps) {

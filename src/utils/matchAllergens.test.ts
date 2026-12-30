@@ -118,11 +118,31 @@ const ALLERGEN_CASES: AllergenCase[] = [
     traceIngredientText: 'Wheat flour, yeast. Possible traces of sesame seeds.',
     expectedTraceHighlight: 'sesame seeds',
   },
+  {
+    id: 'mustard',
+    canonicalAllergenTag: 'en:mustard',
+    canonicalTraceTag: 'en:mustard',
+    alternateTag: 'fr:moutarde',
+    directIngredientText: 'Vinegar, mustard seeds, turmeric, salt',
+    expectedHighlight: 'mustard seeds',
+    traceIngredientText: 'Spices, salt. May contain traces of mustard oil.',
+    expectedTraceHighlight: 'mustard oil',
+  },
+  {
+    id: 'sulphites',
+    canonicalAllergenTag: 'en:sulphur-dioxide-and-sulphites',
+    canonicalTraceTag: 'en:sulphur-dioxide-and-sulphites',
+    alternateTag: 'de:schwefeldioxid',
+    directIngredientText: 'Dried apricots, preservative INS 223',
+    expectedHighlight: 'INS 223',
+    traceIngredientText: 'Sugar, starch. May contain traces of sulphites.',
+    expectedTraceHighlight: 'sulphites',
+  },
 ];
 
 describe('Open Food Facts taxonomy mapping integrity', () => {
-  it('covers all 9 allergens with non-empty canonical, allergens_tags, and traces_tags', () => {
-    assert.equal(ALLERGENS.length, 9);
+  it('covers all 11 allergens with non-empty canonical, allergens_tags, and traces_tags', () => {
+    assert.equal(ALLERGENS.length, 11);
     assert.equal(ALLERGEN_CASES.length, ALLERGENS.length);
 
     for (const allergen of ALLERGENS) {
@@ -304,7 +324,7 @@ describe('Per-allergen matching across allergens_tags, traces_tags, and ingredie
     assert.deepEqual(result.matchedContainsIds, ['milk']);
     const highlighted = result.highlightedIngredients.filter((s) => s.severity === 'contains');
     assert.equal(highlighted.length, 1);
-    assert.equal(highlighted[0].text, 'milk');
+    assert.equal(highlighted[0].text, 'milk solids');
   });
 
   it('detects no milk in "peanut butter, cocoa butter"', () => {
@@ -531,5 +551,241 @@ describe('Missing and incomplete data handling', () => {
     assert.equal(result.verdict, 'check-label');
     assert.equal(result.dataIncomplete, false);
     assert.equal(result.verdictTitle, 'No selected allergen listed — check the label');
+  });
+});
+
+import { doesTextAppearCutOff, evaluateOcrQuality, FAILED_SCAN_MESSAGE } from './ocrQuality';
+import { parseIngredientsText } from './parseIngredients';
+
+describe('OCR label scanning improvements', () => {
+  const SAMPLE_OCR_TEXT =
+    '|ENTS : WHEAT FLOUR (67%), SUGAR, EDIBLE VEGETABLE OIL, MILK SOLIDS (0.6%), DOUGH CONDITIONER [223]';
+
+  it('passes quality check and flags gluten, milk, and sulphites on the sample OCR text', () => {
+    const quality = evaluateOcrQuality(SAMPLE_OCR_TEXT, 82);
+    assert.equal(quality.passed, true);
+    assert.equal(quality.hasIngredientsHeading, true);
+
+    const parsed = parseIngredientsText(SAMPLE_OCR_TEXT);
+    assert.equal(parsed.hasIngredientsHeading, true);
+    assert.deepEqual(parsed.ingredients, [
+      'WHEAT FLOUR (67%)',
+      'SUGAR',
+      'EDIBLE VEGETABLE OIL',
+      'MILK SOLIDS (0.6%)',
+      'DOUGH CONDITIONER [223]',
+    ]);
+
+    const analysis = analyzeProductAllergens(
+      {
+        code: 'photo:test-sample',
+        product_name: 'Scanned label',
+        ingredients_text: SAMPLE_OCR_TEXT,
+      },
+      ALLERGENS.map((a) => a.id),
+    );
+
+    assert.equal(analysis.verdict, 'contains');
+    assert.deepEqual(
+      [...analysis.matchedContainsIds].sort(),
+      ['gluten', 'milk', 'sulphites'],
+    );
+    assert.ok(analysis.containsFindings.some((f) => f.allergenId === 'gluten' && /wheat/i.test(f.matchedTerm)));
+    assert.ok(analysis.containsFindings.some((f) => f.allergenId === 'milk' && /milk solids/i.test(f.matchedTerm)));
+    assert.ok(analysis.containsFindings.some((f) => f.allergenId === 'sulphites' && /223/.test(f.matchedTerm)));
+  });
+
+  it('flags standalone lecithin and INS 322 as check-source for soy', () => {
+    const withLecithin = analyzeProductAllergens(
+      { code: 'photo:lec1', ingredients_text: 'INGREDIENTS: Sugar, cocoa, emulsifier (lecithin), salt' },
+      ['soy'],
+    );
+    assert.equal(withLecithin.verdict, 'caution');
+    assert.equal(withLecithin.verdictTitle, 'Check ingredient source');
+    assert.deepEqual(withLecithin.matchedContainsIds, []);
+    assert.deepEqual(withLecithin.matchedCheckSourceIds, ['soy']);
+    assert.match(withLecithin.checkSourceFindings[0].note || '', /check source/i);
+
+    const withIns322 = analyzeProductAllergens(
+      { code: 'photo:lec2', ingredients_text: 'INGREDIENTS: Sugar, oil, emulsifier INS 322' },
+      ['soy'],
+    );
+    assert.equal(withIns322.verdict, 'caution');
+    assert.deepEqual(withIns322.matchedCheckSourceIds, ['soy']);
+
+    // Direct "soy lecithin" is Contains (not check-source)
+    const withSoyLecithin = analyzeProductAllergens(
+      { code: 'photo:lec3', ingredients_text: 'INGREDIENTS: Sugar, soy lecithin' },
+      ['soy'],
+    );
+    assert.equal(withSoyLecithin.verdict, 'contains');
+    assert.deepEqual(withSoyLecithin.matchedContainsIds, ['soy']);
+    assert.deepEqual(withSoyLecithin.matchedCheckSourceIds, []);
+
+    // Confirmed non-soy lecithin should NOT be flagged
+    const withSunflower = analyzeProductAllergens(
+      { code: 'photo:lec4', ingredients_text: 'INGREDIENTS: Sugar, sunflower lecithin, salt' },
+      ['soy'],
+    );
+    assert.equal(withSunflower.verdict, 'check-label');
+    assert.deepEqual(withSunflower.matchedCheckSourceIds, []);
+  });
+
+  it('tolerates small OCR errors without flagging unrelated safe words', () => {
+    const fuzzy = analyzeProductAllergens(
+      {
+        code: 'photo:fuzzy',
+        ingredients_text: 'INGREDIENTS: WH3AT FL0UR, BAR1EY, CASHEVV, MUSTRAD, SALTS',
+      },
+      ['gluten', 'tree-nuts', 'mustard'],
+    );
+    assert.equal(fuzzy.verdict, 'contains');
+    assert.deepEqual([...fuzzy.matchedContainsIds].sort(), ['gluten', 'mustard', 'tree-nuts']);
+
+    const safeCollisions = analyzeProductAllergens(
+      {
+        code: 'photo:safe-collisions',
+        ingredients_text: 'INGREDIENTS: Sweet custard, barely salted, bitter chocolate, almost pure',
+      },
+      ['gluten', 'tree-nuts', 'mustard', 'milk'],
+    );
+    assert.equal(safeCollisions.verdict, 'check-label');
+    assert.deepEqual(safeCollisions.matchedContainsIds, []);
+  });
+
+  it('rejects low-confidence or unrecognizable OCR scans', () => {
+    const lowConf = evaluateOcrQuality('INGREDIENTS: WHEAT FLOUR, SUGAR', 32);
+    assert.equal(lowConf.passed, false);
+    assert.equal(lowConf.reason, 'low-confidence');
+    assert.equal(lowConf.message, FAILED_SCAN_MESSAGE);
+
+    const garbage = evaluateOcrQuality('xqz blorp ffff 1234', 90);
+    assert.equal(garbage.passed, false);
+    assert.equal(garbage.reason, 'unrecognized-content');
+    assert.equal(garbage.message, FAILED_SCAN_MESSAGE);
+
+    const empty = evaluateOcrQuality('   ', 80);
+    assert.equal(empty.passed, false);
+    assert.equal(empty.reason, 'empty');
+    assert.equal(empty.message, FAILED_SCAN_MESSAGE);
+  });
+
+  it('detects cut-off ingredient text', () => {
+    assert.equal(doesTextAppearCutOff('INGREDIENTS: WHEAT FLOUR, SUGAR,'), true);
+    assert.equal(doesTextAppearCutOff('INGREDIENTS: WHEAT FLOUR, MILK (0.6%'), true);
+    assert.equal(doesTextAppearCutOff('INGREDIENTS: SUGAR, SALT AND'), true);
+    assert.equal(doesTextAppearCutOff('INGREDIENTS: SUGAR, SALT...'), true);
+    assert.equal(doesTextAppearCutOff(SAMPLE_OCR_TEXT), false);
+  });
+
+  it('uses the required wording when no listed allergens are detected in scanned text', () => {
+    const res = analyzeProductAllergens(
+      {
+        code: 'photo:clean',
+        ingredients_text: 'INGREDIENTS: Water, sugar, citric acid, salt',
+      },
+      ALLERGENS.map((a) => a.id),
+    );
+    assert.equal(res.verdict, 'check-label');
+    assert.equal(
+      res.verdictTitle,
+      'No listed allergens detected in the scanned text. Check the printed label.',
+    );
+  });
+});
+
+import { mergeProductSources } from './usdaFdc';
+
+describe('Multi-source & additive-code accuracy upgrades', () => {
+  it('flags E/INS additive tags directly from Open Food Facts additives_tags', () => {
+    const e1105 = analyzeProductAllergens(
+      makeProduct({ additives_tags: ['en:e1105'] }),
+      ['eggs'],
+    );
+    assert.equal(e1105.verdict, 'contains');
+    assert.deepEqual(e1105.matchedContainsIds, ['eggs']);
+
+    const e223 = analyzeProductAllergens(
+      makeProduct({ additives_tags: ['en:e223'] }),
+      ['sulphites'],
+    );
+    assert.equal(e223.verdict, 'contains');
+    assert.deepEqual(e223.matchedContainsIds, ['sulphites']);
+
+    const e322 = analyzeProductAllergens(
+      makeProduct({ additives_tags: ['en:e322'] }),
+      ['soy'],
+    );
+    assert.equal(e322.verdict, 'caution');
+    assert.deepEqual(e322.matchedCheckSourceIds, ['soy']);
+
+    const e441 = analyzeProductAllergens(
+      makeProduct({ additives_tags: ['en:e441'] }),
+      ['fish'],
+    );
+    assert.equal(e441.verdict, 'caution');
+    assert.deepEqual(e441.matchedCheckSourceIds, ['fish']);
+  });
+
+  it('unions allergens_hierarchy, allergens_from_ingredients, and secondary ingredient texts', () => {
+    const viaHierarchy = analyzeProductAllergens(
+      makeProduct({
+        allergens_tags: [],
+        allergens_hierarchy: ['en:mustard'],
+      }),
+      ['mustard'],
+    );
+    assert.equal(viaHierarchy.verdict, 'contains');
+    assert.deepEqual(viaHierarchy.matchedContainsIds, ['mustard']);
+
+    const viaSecondaryText = analyzeProductAllergens(
+      makeProduct({
+        ingredients_text_en: 'Sugar, palm oil, salt',
+        ingredients_text: 'Sucre, huile de palme, wheat flour',
+      }),
+      ['gluten'],
+    );
+    assert.equal(viaSecondaryText.verdict, 'contains');
+    assert.deepEqual(viaSecondaryText.matchedContainsIds, ['gluten']);
+
+    const viaFromIngredients = analyzeProductAllergens(
+      makeProduct({
+        allergens_tags: [],
+        allergens_from_ingredients: 'en:milk, en:peanuts',
+      }),
+      ['peanuts'],
+    );
+    assert.equal(viaFromIngredients.verdict, 'contains');
+    assert.deepEqual(viaFromIngredients.matchedContainsIds, ['peanuts']);
+  });
+
+  it('merges Open Food Facts and USDA FDC without overwriting OFF values', () => {
+    const merged = mergeProductSources(
+      {
+        code: '012345678905',
+        product_name: 'OFF Name',
+        nutriments: { sugars_100g: 12 },
+        allergens_tags: undefined,
+        traces_tags: undefined,
+        dataSources: ['openfoodfacts'],
+      },
+      {
+        code: '012345678905',
+        product_name: 'USDA Name',
+        brands: 'USDA Brand',
+        ingredients_text: 'SUGAR, WHEAT FLOUR',
+        nutriments: { sugars_100g: 99, 'saturated-fat_100g': 4.5 },
+        dataSources: ['usda-fdc'],
+      },
+    );
+
+    assert.equal(merged.product_name, 'OFF Name');
+    assert.equal(merged.brands, 'USDA Brand');
+    assert.equal(merged.ingredients_text, 'SUGAR, WHEAT FLOUR');
+    assert.equal(merged.nutriments?.sugars_100g, 12);
+    assert.equal(merged.nutriments?.['saturated-fat_100g'], 4.5);
+    assert.deepEqual(merged.dataSources, ['openfoodfacts', 'usda-fdc']);
+    assert.equal(merged.allergens_tags, undefined);
+    assert.equal(merged.traces_tags, undefined);
   });
 });

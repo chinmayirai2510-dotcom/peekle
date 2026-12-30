@@ -22,7 +22,7 @@ const CLOSE_SET = new Set(Object.values(OPEN_TO_CLOSE));
  * so phrases like "may contain other ingredients" are not mistaken for the heading.
  */
 function findIngredientsHeading(text: string): { start: number; end: number } | null {
-  const punctuated = /(?:^|[\s.;])ingredients\b\s*[:\-—.]+\s*/gi;
+  const punctuated = /(?:^|[\s.;])(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents|ingred[i|1!l]ent|red[i|1!l]ents|[i|1!l]ents|ents)\s*[:\-—.]+\s*/gi;
   let match: RegExpExecArray | null;
   while ((match = punctuated.exec(text)) !== null) {
     const leadingLen = match[0].length - match[0].replace(/^[.;\s]+/, '').length;
@@ -36,7 +36,7 @@ function findIngredientsHeading(text: string): { start: number; end: number } | 
     };
   }
 
-  const lineStart = /(?:^|\n)\s*ingredients\b\s*/gi;
+  const lineStart = /(?:^|\n)\s*(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents|[|1!]ents)\b\s*/gi;
   while ((match = lineStart.exec(text)) !== null) {
     return {
       start: match.index,

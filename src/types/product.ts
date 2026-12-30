@@ -7,7 +7,9 @@ export type AllergenId =
   | 'gluten'
   | 'fish'
   | 'shellfish'
-  | 'sesame';
+  | 'sesame'
+  | 'mustard'
+  | 'sulphites';
 
 export interface AllergenDefinition {
   id: AllergenId;
@@ -23,6 +25,12 @@ export interface AllergenDefinition {
   keywords: string[];
   /** Preceding modifiers that mean a keyword is NOT this allergen (e.g. "cocoa butter", "oat milk") */
   falsePositivePhrases?: string[];
+  /** Ambiguous ingredient names or additive codes that should be flagged "check source" (e.g. standalone lecithin / INS 322 for soy) */
+  checkSourceTerms?: Array<{ term: string; note: string }>;
+  /** Additive E/INS codes matched in Open Food Facts `additives_tags` as direct contains (e.g. `e1105`, `e223`) */
+  additiveCodes?: string[];
+  /** Additive E/INS codes matched in Open Food Facts `additives_tags` as "check source" (e.g. `e322`, `e441`) */
+  checkSourceAdditiveCodes?: Array<{ code: string; note: string }>;
 }
 
 export interface OpenFoodFactsNutriments {
@@ -49,8 +57,14 @@ export interface OpenFoodFactsProduct {
   ingredients_text_en?: string;
   allergens_tags?: string[];
   traces_tags?: string[];
+  allergens_hierarchy?: string[];
+  traces_hierarchy?: string[];
+  allergens_from_ingredients?: string;
+  traces_from_ingredients?: string;
   additives_tags?: string[];
   image_url?: string;
+  /** Data sources merged to build this product record */
+  dataSources?: Array<'openfoodfacts' | 'usda-fdc'>;
 }
 
 export type LookupErrorKind =
@@ -81,14 +95,18 @@ export type MatchSource =
 export interface AllergenFinding {
   allergenId: AllergenId;
   allergenLabel: string;
-  severity: 'contains' | 'trace';
+  severity: 'contains' | 'trace' | 'check-source';
   source: MatchSource;
   matchedTerm: string;
+  /** Optional note for ambiguous matches (e.g. "check source — may be soy-derived") */
+  note?: string;
+  /** True when matched via fuzzy OCR-error tolerance rather than an exact keyword */
+  fuzzyMatch?: boolean;
 }
 
 export interface HighlightSegment {
   text: string;
-  severity: 'none' | 'contains' | 'trace';
+  severity: 'none' | 'contains' | 'trace' | 'check-source';
   allergenLabels?: string[];
 }
 
@@ -101,10 +119,13 @@ export interface MatchAnalysis {
   missingAllergensTag: boolean;
   missingTracesTag: boolean;
   dataIncomplete: boolean;
+  textAppearsCutOff: boolean;
   containsFindings: AllergenFinding[];
   traceFindings: AllergenFinding[];
+  checkSourceFindings: AllergenFinding[];
   matchedContainsIds: AllergenId[];
   matchedTraceIds: AllergenId[];
+  matchedCheckSourceIds: AllergenId[];
   ingredientTextUsed: string;
   highlightedIngredients: HighlightSegment[];
 }

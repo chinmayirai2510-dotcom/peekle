@@ -1,4 +1,5 @@
 import { LookupError, OpenFoodFactsProduct } from '../types/product';
+import { fetchUsdaFdcByBarcode, isUsdaFdcConfigured, mergeProductSources } from './usdaFdc';
 
 const OPEN_FOOD_FACTS_FIELDS = [
   'code',
@@ -15,9 +16,24 @@ const OPEN_FOOD_FACTS_FIELDS = [
   'ingredients_text_en',
   'allergens_tags',
   'traces_tags',
+  'allergens_hierarchy',
+  'traces_hierarchy',
+  'allergens_from_ingredients',
+  'traces_from_ingredients',
   'additives_tags',
   'image_url',
 ].join(',');
+
+function needsEnrichment(product: OpenFoodFactsProduct): boolean {
+  const hasIngredients = Boolean(
+    product.ingredients_text_en?.trim() || product.ingredients_text?.trim(),
+  );
+  const n = product.nutriments;
+  const hasCoreNutrition = Boolean(
+    n && (n.sugars_100g !== undefined || n.salt_100g !== undefined || n.sodium_100g !== undefined),
+  );
+  return !hasIngredients || !hasCoreNutrition;
+}
 
 export function normalizeBarcode(raw: string): string {
   return raw.replace(/[\s-]+/g, '').trim();
@@ -116,6 +132,12 @@ export async function fetchProductByBarcode(
     });
 
     if (response.status === 404) {
+      if (isUsdaFdcConfigured()) {
+        const usdaFallback = await fetchUsdaFdcByBarcode(barcode, controller.signal);
+        if (usdaFallback) {
+          return { ok: true, barcode, product: usdaFallback };
+        }
+      }
       return {
         ok: false,
         error: {
@@ -165,6 +187,12 @@ export async function fetchProductByBarcode(
     };
 
     if (payload.status === 0 || !payload.product) {
+      if (isUsdaFdcConfigured()) {
+        const usdaFallback = await fetchUsdaFdcByBarcode(barcode, controller.signal);
+        if (usdaFallback) {
+          return { ok: true, barcode, product: usdaFallback };
+        }
+      }
       return {
         ok: false,
         error: {
@@ -176,13 +204,23 @@ export async function fetchProductByBarcode(
       };
     }
 
+    let finalProduct: OpenFoodFactsProduct = {
+      ...payload.product,
+      code: payload.product.code || payload.code || barcode,
+      dataSources: ['openfoodfacts'],
+    };
+
+    if (isUsdaFdcConfigured() && needsEnrichment(finalProduct)) {
+      const usdaData = await fetchUsdaFdcByBarcode(barcode, controller.signal);
+      if (usdaData) {
+        finalProduct = mergeProductSources(finalProduct, usdaData);
+      }
+    }
+
     return {
       ok: true,
       barcode,
-      product: {
-        ...payload.product,
-        code: payload.product.code || payload.code || barcode,
-      },
+      product: finalProduct,
     };
   } catch (err) {
     if (timedOut) {
