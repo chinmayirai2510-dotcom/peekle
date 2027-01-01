@@ -157,7 +157,7 @@ const RECOGNIZABLE_FOOD_WORDS = new Set([
  * "1NGREDIENTS", "NGREDIENTS", "ENTS :", etc.
  */
 const INGREDIENTS_HEADING_REGEX =
-  /(?:^|[\s.;])(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents|ingred[i|1!l]ent|red[i|1!l]ents|[i|1!l]ents|ents)\s*[:\-—.]+|(?:^|\n|\s)(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents)\b|(?:^|\n)\s*[|1!]ents\b/i;
+  /(?:^|[\s.;])(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents|ingred[i|1!l]ent|red[i|1!l]ents|[i|1!l]ents|ents|सामग्री)\s*[:\-—.]+|(?:^|\n|\s)(?:[i|1!l]ngred[i|1!l]ents|ngred[i|1!l]ents|सामग्री)\b|(?:^|\n)\s*[|1!]ents\b/i;
 
 export interface OcrQualityResult {
   passed: boolean;

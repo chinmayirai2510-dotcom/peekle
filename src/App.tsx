@@ -56,12 +56,9 @@ export default function App() {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
 
-  // Decided once on mount so users with a saved profile never load the hero/3D bundle,
-  // and saving a profile mid-visit never unmounts the hero or causes the page to jump.
-  const [showHero, setShowHero] = useState<boolean>(() => loadAllergyProfile().length === 0);
-  const [isHeroOnScreen, setIsHeroOnScreen] = useState<boolean>(
-    () => loadAllergyProfile().length === 0,
-  );
+  // Always start on the intro when opening the site.
+  const [showHero, setShowHero] = useState<boolean>(true);
+  const [isHeroOnScreen, setIsHeroOnScreen] = useState<boolean>(true);
   const abortRef = useRef<AbortController | null>(null);
   const checkerTopRef = useRef<HTMLDivElement | null>(null);
   const resultAnchorRef = useRef<HTMLDivElement | null>(null);
